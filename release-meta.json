@@ -1,0 +1,10 @@
+{
+  "versionCode": 1034,
+  "versionName": "2.2.34",
+  "apkUrl": "https://github.com/kerotoor-max/T922-releases/releases/download/v2.2.34/T922-v2.2.34.apk",
+  "releaseUrl": "https://github.com/kerotoor-max/T922-releases/releases/tag/v2.2.34",
+  "sha256": "df81743e4e26f8e28523d4925ac618d21d092613812a2d18fa94a1dd9f9910ab",
+  "sizeBytes": 3273649,
+  "publishedAt": "2026-12-29T09:38:00Z",
+  "notes": "Firma permanente actualizable, otras condiciones médicas en IA/ICE/PDF, animaciones, Capacitor 8 (Android 16) y mejoras de privacidad."
+}

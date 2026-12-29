@@ -1,0 +1,103 @@
+name: Publicar Release Comunitario T922
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Leer metadatos y obtener APK desde apk-drop
+        id: meta
+        run: |
+          set -euo pipefail
+          test -s release-meta.json
+          VERSION_NAME="$(node -e 'const m=JSON.parse(require("fs").readFileSync("release-meta.json","utf8")); process.stdout.write(String(m.versionName || ""));')"
+          VERSION_CODE="$(node -e 'const m=JSON.parse(require("fs").readFileSync("release-meta.json","utf8")); process.stdout.write(String(m.versionCode || ""));')"
+          EXPECTED_SHA="$(node -e 'const m=JSON.parse(require("fs").readFileSync("release-meta.json","utf8")); process.stdout.write(String(m.sha256 || ""));')"
+          NOTES="$(node -e 'const m=JSON.parse(require("fs").readFileSync("release-meta.json","utf8")); process.stdout.write(String(m.notes || "Actualización oficial firmada de T922."));')"
+          test -n "$VERSION_NAME"
+          test -n "$VERSION_CODE"
+          test -n "$EXPECTED_SHA"
+
+          git fetch origin apk-drop
+          git show origin/apk-drop:T922-latest.apk > T922-latest.apk
+          test -s T922-latest.apk
+
+          ACTUAL_SHA="$(sha256sum T922-latest.apk | awk '{print $1}')"
+          if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+            echo "::error::SHA-256 mismatch: expected=$EXPECTED_SHA actual=$ACTUAL_SHA"
+            exit 1
+          fi
+
+          APK_VERSIONED="T922-v${VERSION_NAME}.apk"
+          cp T922-latest.apk "$APK_VERSIONED"
+
+          {
+            echo "version_name=$VERSION_NAME"
+            echo "version_code=$VERSION_CODE"
+            echo "apk_versioned=$APK_VERSIONED"
+            echo "notes<<__T922_NOTES__"
+            echo "$NOTES"
+            echo "__T922_NOTES__"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Crear o actualizar GitHub Release publico
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          APK_VERSIONED: ${{ steps.meta.outputs.apk_versioned }}
+          RELEASE_NOTES: ${{ steps.meta.outputs.notes }}
+        run: |
+          set -euo pipefail
+          TAG="v${VERSION_NAME}"
+          BODY="$(cat <<EOB
+          Compilación oficial firmada de **T922 v${VERSION_NAME}** (build ${VERSION_CODE}).
+
+          ${RELEASE_NOTES}
+
+          - Instala **${APK_VERSIONED}** encima de tu versión actual para conservar tus datos y alarmas.
+          - Política de privacidad: [PRIVACY_POLICY.md](https://github.com/kerotoor-max/T922-releases/blob/main/PRIVACY_POLICY.md)
+          EOB
+          )"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_VERSIONED" T922-latest.apk --clobber
+            gh release edit "$TAG" --title "T922 v${VERSION_NAME}" --notes "$BODY" --latest
+          else
+            gh release create "$TAG" "$APK_VERSIONED" T922-latest.apk \
+              --title "T922 v${VERSION_NAME}" \
+              --notes "$BODY" \
+              --latest
+          fi
+
+      - name: Actualizar latest.json en main tras publicar Release
+        env:
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          cp release-meta.json /tmp/t922_latest.json
+          git fetch origin main
+          git checkout -B main origin/main
+          cp /tmp/t922_latest.json latest.json
+          rm -f /tmp/t922_latest.json
+          git config user.name "t922-release-bot"
+          git config user.email "noreply@users.noreply.github.com"
+          if ! git diff --quiet -- latest.json 2>/dev/null || [ -n "$(git status --porcelain latest.json)" ]; then
+            git add latest.json
+            git commit -m "Publicar latest.json v${VERSION_NAME}"
+            git push origin main
+          else
+            echo "latest.json sin cambios."
+          fi

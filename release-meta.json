@@ -1,0 +1,10 @@
+{
+  "versionCode": 1037,
+  "versionName": "2.2.37",
+  "apkUrl": "https://github.com/kerotoor-max/T922-releases/releases/download/v2.2.37/T922-v2.2.37.apk",
+  "releaseUrl": "https://github.com/kerotoor-max/T922-releases/releases/tag/v2.2.37",
+  "sha256": "8d5642d2276f88f845342264c8e848b85b74bb7586bd1bcfee5a4682eae444c8",
+  "sizeBytes": 3341669,
+  "publishedAt": "2026-12-30T03:37:46Z",
+  "notes": "Merge pull request #5 from kerotoor-max/pwa-iphone-fase1"
+}
